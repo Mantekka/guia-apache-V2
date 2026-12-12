@@ -500,6 +500,22 @@ curl -sI -H "Host: misitio.local" http://localhost | grep -E "X-Content|X-Frame|
 
 Deben aparecer las tres cabeceras.
 
+### 2. Aceptar solo protocolos TLS modernos
+
+Los protocolos antiguos (SSL 3, TLS 1.0 y TLS 1.1) tienen fallos conocidos. Para admitir solo TLS 1.2 y 1.3, añade esta línea dentro del `<VirtualHost *:443>` de `/etc/apache2/sites-available/misitio-ssl.conf` (apartado 11):
+
+```apache
+SSLProtocol -all +TLSv1.2 +TLSv1.3
+```
+
+Ejecuta `sudo apache2ctl configtest` y `sudo systemctl reload apache2`. Para comprobarlo:
+
+```bash
+openssl s_client -connect localhost:443 -servername misitio.local </dev/null 2>/dev/null | grep "Protocol"
+```
+
+Debe mostrar `TLSv1.3` (o `TLSv1.2`).
+
 ## Información del proyecto
 Esta documentación se ha elaborado utilizando Markdown.
 El control de versiones se realiza mediante Git

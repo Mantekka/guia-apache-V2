@@ -516,6 +516,27 @@ openssl s_client -connect localhost:443 -servername misitio.local </dev/null 2>/
 
 Debe mostrar `TLSv1.3` (o `TLSv1.2`).
 
+### 3. Bloquear el acceso a la carpeta `.git`
+
+Si el directorio publicado es un repositorio de Git, la carpeta `.git` contiene todo el historial del proyecto y cualquier visitante podría descargarlo desde el navegador. Añade este bloque dentro del `<VirtualHost>` de `misitio.conf`:
+
+```apache
+<DirectoryMatch "/\.git">
+    Require all denied
+</DirectoryMatch>
+```
+
+Para comprobarlo, crea un archivo de prueba y pide su dirección:
+
+```bash
+sudo mkdir -p /var/www/misitio/.git
+echo "prueba" | sudo tee /var/www/misitio/.git/config
+curl -s -o /dev/null -w "%{http_code}\n" -H "Host: misitio.local" http://localhost/.git/config
+sudo rm -r /var/www/misitio/.git
+```
+
+Debe devolver `403`. El último comando borra la carpeta de prueba.
+
 ## Información del proyecto
 Esta documentación se ha elaborado utilizando Markdown.
 El control de versiones se realiza mediante Git

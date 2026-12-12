@@ -471,6 +471,35 @@ curl -sI http://localhost | grep Server
 
 Debe aparecer solo `Server: Apache`, sin número de versión.
 
+## Recomendaciones avanzadas de seguridad
+
+Además de las medidas básicas de los apartados anteriores, las siguientes configuraciones refuerzan los sitios creados en esta guía.
+
+### 1. Añadir cabeceras de seguridad
+
+Las cabeceras HTTP le indican al navegador cómo debe tratar la página. `X-Content-Type-Options` impide que el navegador adivine el tipo de un archivo, `X-Frame-Options` evita que otra web incruste la tuya en un marco y `Referrer-Policy` limita la información que se envía al pulsar un enlace. Primero activa el módulo `headers`:
+
+```bash
+sudo a2enmod headers
+sudo systemctl restart apache2
+```
+
+Añade estas líneas dentro del `<VirtualHost>` de `/etc/apache2/sites-available/misitio.conf`:
+
+```apache
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+```
+
+Después ejecuta `sudo apache2ctl configtest` y `sudo systemctl reload apache2`. Para comprobarlo:
+
+```bash
+curl -sI -H "Host: misitio.local" http://localhost | grep -E "X-Content|X-Frame|Referrer"
+```
+
+Deben aparecer las tres cabeceras.
+
 ## Información del proyecto
 Esta documentación se ha elaborado utilizando Markdown.
 El control de versiones se realiza mediante Git

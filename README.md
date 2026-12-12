@@ -471,6 +471,72 @@ curl -sI http://localhost | grep Server
 
 Debe aparecer solo `Server: Apache`, sin número de versión.
 
+## Recomendaciones avanzadas de seguridad
+
+Además de las medidas básicas de los apartados anteriores, las siguientes configuraciones refuerzan los sitios creados en esta guía.
+
+### 1. Añadir cabeceras de seguridad
+
+Las cabeceras HTTP le indican al navegador cómo debe tratar la página. `X-Content-Type-Options` impide que el navegador adivine el tipo de un archivo, `X-Frame-Options` evita que otra web incruste la tuya en un marco y `Referrer-Policy` limita la información que se envía al pulsar un enlace. Primero activa el módulo `headers`:
+
+```bash
+sudo a2enmod headers
+sudo systemctl restart apache2
+```
+
+Añade estas líneas dentro del `<VirtualHost>` de `/etc/apache2/sites-available/misitio.conf`:
+
+```apache
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+```
+
+Después ejecuta `sudo apache2ctl configtest` y `sudo systemctl reload apache2`. Para comprobarlo:
+
+```bash
+curl -sI -H "Host: misitio.local" http://localhost | grep -E "X-Content|X-Frame|Referrer"
+```
+
+Deben aparecer las tres cabeceras.
+
+### 2. Aceptar solo protocolos TLS modernos
+
+Los protocolos antiguos (SSL 3, TLS 1.0 y TLS 1.1) tienen fallos conocidos. Para admitir solo TLS 1.2 y 1.3, añade esta línea dentro del `<VirtualHost *:443>` de `/etc/apache2/sites-available/misitio-ssl.conf` (apartado 11):
+
+```apache
+SSLProtocol -all +TLSv1.2 +TLSv1.3
+```
+
+Ejecuta `sudo apache2ctl configtest` y `sudo systemctl reload apache2`. Para comprobarlo:
+
+```bash
+openssl s_client -connect localhost:443 -servername misitio.local </dev/null 2>/dev/null | grep "Protocol"
+```
+
+Debe mostrar `TLSv1.3` (o `TLSv1.2`).
+
+### 3. Bloquear el acceso a la carpeta `.git`
+
+Si el directorio publicado es un repositorio de Git, la carpeta `.git` contiene todo el historial del proyecto y cualquier visitante podría descargarlo desde el navegador. Añade este bloque dentro del `<VirtualHost>` de `misitio.conf`:
+
+```apache
+<DirectoryMatch "/\.git">
+    Require all denied
+</DirectoryMatch>
+```
+
+Para comprobarlo, crea un archivo de prueba y pide su dirección:
+
+```bash
+sudo mkdir -p /var/www/misitio/.git
+echo "prueba" | sudo tee /var/www/misitio/.git/config
+curl -s -o /dev/null -w "%{http_code}\n" -H "Host: misitio.local" http://localhost/.git/config
+sudo rm -r /var/www/misitio/.git
+```
+
+Debe devolver `403`. El último comando borra la carpeta de prueba.
+
 ## Información del proyecto
 Esta documentación se ha elaborado utilizando Markdown.
 El control de versiones se realiza mediante Git
